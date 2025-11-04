@@ -12,6 +12,9 @@ public class Calculator {
         if (c == '*' || c == '/') {
             return 2;
         }
+        if (c == '~') {
+            return 3;
+        }
         return 0;
     }
 
@@ -20,48 +23,73 @@ public class Calculator {
         Stack<Character> stack = new Stack<>();
 
         String input = expr + ";";
+        boolean mayBeUnary = true;
 
         int i = 0;
-        char c = input.charAt(i);
-        while (c != ';') {
-            c = input.charAt(i);
+        while (i < input.length()) {
+            char c = input.charAt(i);
+
+            if (c == ';') break;
 
             if (Character.isDigit(c)) {
-                if (result.length() > 0 && !Character.isDigit(result.charAt(result.length() - 1))) {
+                if (result.length() > 0 && result.charAt(result.length() - 1) != ' ') {
                     result.append(" ");
                 }
-                result.append(c);
-            } else if (c == '(') {
+                while (i < input.length() && Character.isDigit(input.charAt(i))) {
+                    result.append(input.charAt(i));
+                    i++;
+                }
+                mayBeUnary = false;
+                continue;
+            }
+            else if (c == '(') {
                 stack.push(c);
-            } else if (c == ')') {
+                mayBeUnary = true;
+            }
+            else if (c == ')') {
                 while (!stack.isEmpty() && stack.peek() != '(') {
                     result.append(" ");
                     result.append(stack.pop());
                 }
-                if (!stack.isEmpty()) {
-                    stack.pop(); // удаляем '('
+                if (!stack.isEmpty() && stack.peek() == '(') {
+                    stack.pop();
                 } else {
                     throw new IllegalArgumentException("Несогласованные скобки");
                 }
-            } else if (c == '+' || c == '-' || c == '*' || c == '/') {
-                if (result.length() > 0) {
+                mayBeUnary = false;
+            }
+            else if (c == '-' && mayBeUnary) {
+                if (result.length() > 0 && result.charAt(result.length() - 1) != ' ') {
                     result.append(" ");
                 }
-                while (!stack.isEmpty() && stack.peek() != '(' && priority(c) <= priority(stack.peek())) {
-                    result.append(stack.pop());
+                stack.push('~');
+            }
+            else if (c == '+' || c == '-' || c == '*' || c == '/') {
+                if (result.length() > 0 && result.charAt(result.length() - 1) != ' ') {
                     result.append(" ");
+                }
+
+                while (!stack.isEmpty() && stack.peek() != '(' &&
+                        priority(c) <= priority(stack.peek())) {
+                    result.append(" ");
+                    result.append(stack.pop());
                 }
                 stack.push(c);
+                mayBeUnary = true;
+            }
+            else if (c == ' ') {
+                i++;
+                continue;
+            }
+            else {
+                throw new IllegalArgumentException("Неизвестный символ: " + c);
             }
             i++;
-            if (i >= input.length()) break;
         }
-
         while (!stack.isEmpty()) {
             result.append(" ");
             result.append(stack.pop());
         }
-
         return result.toString().trim();
     }
 
@@ -75,7 +103,6 @@ public class Calculator {
                 i++;
                 continue;
             }
-
             if (Character.isDigit(input.charAt(i))) {
                 double num = 0;
                 while (i < input.length() && Character.isDigit(input.charAt(i))) {
@@ -83,7 +110,16 @@ public class Calculator {
                     i++;
                 }
                 stack.push(num);
-            } else {
+            }
+            else if (input.charAt(i) == '~') {
+                if (stack.isEmpty()) {
+                    throw new IllegalArgumentException("Неверный ввод: недостаточно операндов для унарного минуса");
+                }
+                double a = stack.pop();
+                stack.push(-a);
+                i++;
+            }
+            else {
                 if (stack.isEmpty())
                     throw new IllegalArgumentException("Неверный ввод: недостаточно операндов");
                 double b = stack.pop();
@@ -113,11 +149,9 @@ public class Calculator {
                 i++;
             }
         }
-
         if (stack.isEmpty()) {
             throw new IllegalArgumentException("Неверное выражение");
         }
-
         return stack.pop();
     }
 }
